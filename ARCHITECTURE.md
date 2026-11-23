@@ -17,7 +17,7 @@ SAP ICF service /sap/bc/abapilot          ── your SAP system
 Dispatcher
   1. endpoint registry      /ABAPILOT/CONFIG   (is this endpoint active here?)
   2. capability check       ZABPLT_EP          (may this user use this group?)
-  3. hard guards            productive client, admin tables, blocklists
+  3. hard guards            ABAPilot admin tables, table blocklist
         ▼
 Handler class
   4. standard SAP checks    VIEW_AUTHORITY_CHECK, S_DEVELOP …
@@ -40,22 +40,22 @@ Nothing runs as a shared technical user. `SY-UNAME` in SAP is the person using t
 
 **Endpoint registry.** `/ABAPILOT/CONFIG` maps each URL path to a handler class and method, with an active flag. An endpoint that is not registered, or not active, does not exist for any client. Write endpoints are delivered inactive; the customer's administrator activates the ones they need.
 
-**Capability groups and `ZABPLT_EP`.** Each endpoint belongs to a capability group (for example read data, read code, write code, administration) with an activity. The authorization object `ZABPLT_EP` (fields `ZABPLT_GRP`, `ACTVT`) is checked for the calling user. An endpoint without a group mapping is denied. Template roles and SU24 proposals are delivered; administration is done in an SAP GUI transaction.
+**Capability groups and `ZABPLT_EP`.** Each endpoint belongs to a capability group (for example read data, read code, write code, administration) with an activity. The authorization object `ZABPLT_EP` (fields `ZABPLT_GRP`, `ACTVT`) is checked for the calling user. In `ENFORCE` mode, an endpoint without a group mapping is denied. Template roles and SU24 proposals are delivered; administration is done in an SAP GUI transaction.
 
 The engine has three modes, set by your administrator:
 
 | Mode | Behaviour |
 | --- | --- |
 | `SHADOW` | Decides and logs every request, but does not block. Use it while designing roles; you can enforce selected pilot users already. |
-| `ENFORCE` | A denial returns HTTP 403 and the handler does not run. If the engine itself fails, the request is denied (fail-closed, default). |
-| `OFF` | No capability check. Standard SAP checks in the handlers still apply. |
+| `ENFORCE` | A denial returns HTTP 403 and the handler does not run. An endpoint without a group mapping is denied. |
+| `OFF` | No capability check. Standard SAP checks in the handlers still apply. This is also the behaviour when no mode has been set, so set `ENFORCE` explicitly. |
 
 **Standard SAP checks in the handlers.**
 
 - Table and view reads call `VIEW_AUTHORITY_CHECK`: authorization groups (S_TABU_DIS), table names (S_TABU_NAM) and organizational criteria at row level.
 - Source code reads require S_DEVELOP display (03) on the object. Writes require S_DEVELOP change (02); deletions require 06.
 
-**Hard guards.** Repository changes are refused in a client whose T000 role is productive, unless an administrator explicitly allows them. ABAPilot's own tables are restricted to ABAPilot administrators. Configurable table blocklists and a function-module denylist apply to every user.
+**Hard guards.** ABAPilot's own tables are restricted to ABAPilot administrators. A configurable table blocklist (`/ABAPILOT/TBLOCK`, for example `PA*` or `USR02`) applies to every user, including table names passed to generic function calls such as `RFC_READ_TABLE`. The generic function-module call is an administration endpoint: only roles your administrator grants the administration group can use it, and every call is audited.
 
 **Client-side tool filter.** `ABAPILOT_TOOLS` limits which tools a given client shows to the model. It keeps prompts lean; it is not an access control. Access is decided in SAP by the layers above.
 
